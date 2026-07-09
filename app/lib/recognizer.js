@@ -71,7 +71,18 @@ export class TranslatorSession {
     this._stopped = false;
     this.onStatus("connecting");
 
-    const { token, region } = await this._fetchToken();
+    // 認証方式の決定:
+    //  - NEXT_PUBLIC_AZURE_SPEECH_KEY があればブラウザから直接接続 (fromSubscription)
+    //  - なければ /api/speech-token の短命トークンを使う (キーをサーバー側に隠す)
+    const publicKey = process.env.NEXT_PUBLIC_AZURE_SPEECH_KEY;
+    const publicRegion = process.env.NEXT_PUBLIC_AZURE_SPEECH_REGION;
+    this._usingToken = !(publicKey && publicRegion);
+
+    let tokenInfo = null;
+    if (this._usingToken) {
+      tokenInfo = await this._fetchToken();
+    }
+
     this._mediaStream = await this._getMediaStream();
 
     // 音声トラックが終了(共有停止など)したら自動で停止
@@ -107,10 +118,12 @@ export class TranslatorSession {
     this._gainNode.connect(this._audioCtx.destination);
 
     // 認識器
-    const speechConfig = SpeechSDK.SpeechConfig.fromAuthorizationToken(
-      token,
-      region
-    );
+    const speechConfig = this._usingToken
+      ? SpeechSDK.SpeechConfig.fromAuthorizationToken(
+          tokenInfo.token,
+          tokenInfo.region
+        )
+      : SpeechSDK.SpeechConfig.fromSubscription(publicKey, publicRegion);
     speechConfig.speechRecognitionLanguage = "ja-JP";
     const audioConfig = SpeechSDK.AudioConfig.fromStreamInput(this._pushStream);
     this._recognizer = new SpeechSDK.SpeechRecognizer(speechConfig, audioConfig);
@@ -136,15 +149,18 @@ export class TranslatorSession {
       this._recognizer.startContinuousRecognitionAsync(resolve, reject);
     });
 
-    // トークンは約10分で失効するため8分ごとに更新
-    this._refreshTimer = setInterval(async () => {
-      try {
-        const fresh = await this._fetchToken();
-        if (this._recognizer) this._recognizer.authorizationToken = fresh.token;
-      } catch (err) {
-        this.onError(err);
-      }
-    }, 8 * 60 * 1000);
+    // トークン方式のときのみ、約10分で失効するため8分ごとに更新
+    if (this._usingToken) {
+      this._refreshTimer = setInterval(async () => {
+        try {
+          const fresh = await this._fetchToken();
+          if (this._recognizer)
+            this._recognizer.authorizationToken = fresh.token;
+        } catch (err) {
+          this.onError(err);
+        }
+      }, 8 * 60 * 1000);
+    }
 
     this.onStatus("running");
   }

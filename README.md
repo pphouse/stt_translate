@@ -48,10 +48,22 @@ npm install
 
 | 変数 | 説明 |
 |------|------|
-| `AZURE_SPEECH_KEY` | Azure Speech リソースのキー |
-| `AZURE_SPEECH_REGION` | リージョン（例: `japaneast`） |
-| `CEREBRAS_API_KEY` | Cerebras Cloud の API キー |
+| `AZURE_SPEECH_KEY` | Azure Speech のキー（**方式A/推奨**: サーバー側に隠す） |
+| `AZURE_SPEECH_REGION` | リージョン（例: `japaneast` / `eastus`） |
+| `NEXT_PUBLIC_AZURE_SPEECH_KEY` | 方式B（簡単）: ブラウザから直接接続。設定時はこちらを優先 |
+| `NEXT_PUBLIC_AZURE_SPEECH_REGION` | 同上のリージョン |
+| `CEREBRAS_API_KEY` | Cerebras の API キー（**必ずサーバー専用。`NEXT_PUBLIC_` を付けない**） |
 | `CEREBRAS_MODEL` | 任意。既定 `llama-3.3-70b` |
+
+**Azure 認証の2方式:**
+- **方式A（推奨・安全）**: `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` を設定。
+  キーはサーバーに留まり、ブラウザには `/api/speech-token` 発行の短命トークンのみ渡る。
+- **方式B（簡単）**: `NEXT_PUBLIC_AZURE_SPEECH_KEY` / `NEXT_PUBLIC_AZURE_SPEECH_REGION`
+  を設定するとブラウザから直接接続。ただし **キーが公開バンドルに露出**するため、
+  Azure ポータルでそのキーに使用量上限を設定しておくこと。
+
+> ⚠️ **Cerebras キーには絶対に `NEXT_PUBLIC_` を付けないでください。** 付けるとブラウザに
+> 露出し、第三者に使われます。翻訳は `/api/translate`（サーバー）経由で呼ぶ設計です。
 
 - Azure Speech: <https://portal.azure.com> で「Speech」リソースを作成
 - Cerebras: <https://cloud.cerebras.ai/> で API キーを発行

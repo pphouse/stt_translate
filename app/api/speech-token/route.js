@@ -4,8 +4,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const key = process.env.AZURE_SPEECH_KEY;
-  const region = process.env.AZURE_SPEECH_REGION;
+  const key =
+    process.env.AZURE_SPEECH_KEY || process.env.NEXT_PUBLIC_AZURE_SPEECH_KEY;
+  const region =
+    process.env.AZURE_SPEECH_REGION ||
+    process.env.NEXT_PUBLIC_AZURE_SPEECH_REGION;
 
   if (!key || !region) {
     return Response.json(
